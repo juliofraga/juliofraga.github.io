@@ -77,7 +77,7 @@ footer{padding:2rem 1.2rem;text-align:center;color:var(--mute);font-size:.88rem}
 </div></header>
 
 <nav aria-label="Seções"><div style="max-width:920px;margin:0 auto;padding:0 .6rem">
-  <a href="#status">Status</a><a href="#problema">Problema</a><a href="#arquitetura">Arquitetura</a><a href="#avaliacao">Avaliação</a><a href="#resultados">Resultados</a><a href="#limites">Limitações</a><a href="#futuro">Próximos passos</a><a href="#refs">Referências</a>
+  <a href="#status">Status</a><a href="#contexto">Contexto</a><a href="#problema">Problema</a><a href="#relacionados">Relacionados</a><a href="#arquitetura">Arquitetura</a><a href="#avaliacao">Avaliação</a><a href="#resultados">Resultados</a><a href="#justificativas">Justificativas</a><a href="#limites">Limitações</a><a href="#futuro">Próximos passos</a><a href="#refs">Referências</a>
 </div></nav>
 
 <main>
@@ -88,41 +88,77 @@ footer{padding:2rem 1.2rem;text-align:center;color:var(--mute);font-size:.88rem}
     <li class="done"><strong>Seis experimentos executados <span class="pill done">concluído</span></strong><span class="d">3 datasets (CSIC 2010, HTTPParams 2015, Biblio-US17) × 2 modelos (Llama 3.3 70B, Gemini 2.5 Flash).</span></li>
     <li class="done"><strong>Avaliação qualitativa das justificativas <span class="pill done">concluído</span></strong><span class="d">122 justificativas analisadas com cinco critérios (exploratória, feita pelo próprio pesquisador).</span></li>
     <li class="doing"><strong>Avaliação ampliada <span class="pill doing">em andamento</span></strong><span class="d">Cenário com falsos positivos do WAF, outros datasets, WAFs e modelos.</span></li>
-    <li><strong>Engenharia de prompts e fine-tuning <span class="pill todo">planejado</span></strong><span class="d">Hoje um único prompt, mantido fixo em todos os experimentos.</span></li>
+    <li><strong>Engenharia de prompts <span class="pill todo">planejado</span></strong><span class="d">Hoje um único prompt, mantido fixo em todos os experimentos.</span></li>
     <li><strong>Validação em ambiente real <span class="pill todo">planejado</span></strong><span class="d">Geração contínua de alertas e modelos executados localmente.</span></li>
   </ul>
 </section>
 
+<section id="contexto">
+  <h2>Contexto</h2>
+  <p>Aplicações web estão expostas a ataques como SQL Injection, Cross-Site Scripting (XSS), exploração de parâmetros HTTP e abuso de funcionalidades da camada de aplicação. Os Web Application Firewalls (WAFs) inspecionam as requisições HTTP antes que cheguem à aplicação. Diferentemente de firewalls tradicionais, que olham endereços, portas e protocolos de transporte, o WAF analisa a semântica da comunicação HTTP e aplica políticas específicas da aplicação.</p>
+  <p>O <strong>ModSecurity</strong> é um WAF de código aberto baseado em regras, capaz de registrar, pontuar ou bloquear requisições. Ele costuma ser usado com o <strong>OWASP Core Rule Set (CRS)</strong>, um conjunto de regras para SQL Injection, XSS, Local File Inclusion, Path Traversal e violações de protocolo. Na pontuação de anomalia, cada regra acionada soma severidade, e a requisição é tratada como ataque quando a soma passa de um limiar. Isso deixa a decisão rastreável e ajustável, mas exige calibrar limiares, níveis de paranoia e exceções para equilibrar falsos positivos e falsos negativos.</p>
+  <p>O <strong>LLM-as-a-Judge</strong> usa um modelo de linguagem como avaliador guiado por critérios explícitos. O termo costuma ser associado à avaliação de saídas de outras LLMs. Aqui ele é usado no sentido mais amplo: a LLM julga eventos de segurança estruturados, avaliando as evidências de uma requisição HTTP segundo critérios definidos no prompt.</p>
+</section>
+
 <section id="problema">
-  <h2>Problema</h2>
-  <p>WAFs baseados em regras protegem aplicações web, mas seus alertas trazem pouca explicação semântica, o que dificulta a triagem pelo analista. Abordagens com aprendizado de máquina costumam depender de treino prévio, engenharia de atributos e decisões pouco interpretáveis.</p>
-  <p><strong>Objetivo:</strong> investigar se uma LLM serve como camada complementar de validação semântica dos alertas do WAF, preservando a identificação de ataques reais (Recall alto) e gerando justificativas úteis.</p>
+  <h2>Problema e objetivos</h2>
+  <p>Os alertas de um WAF baseado em regras dizem <em>qual regra disparou</em>, mas explicam pouco <em>por que aquilo é um ataque</em>. Isso dificulta a triagem pelo analista de segurança. Abordagens com aprendizado de máquina ajudam na detecção, porém muitas dependem de treino prévio, engenharia de atributos ou decisões pouco interpretáveis.</p>
+  <p><strong>Objetivo geral:</strong> investigar a viabilidade de usar LLMs como mecanismo complementar de validação semântica de alertas de WAF, avaliando se a arquitetura preserva a identificação de ataques reais com Recall elevado em diferentes cenários.</p>
+  <p><strong>Objetivos específicos:</strong></p>
+  <ol>
+    <li>Projetar e implementar uma arquitetura híbrida com ModSecurity, OWASP CRS e um componente LLM-as-a-Judge.</li>
+    <li>Avaliar a efetividade em Recall e False Negative Rate (FNR) sobre três datasets.</li>
+    <li>Comparar dois modelos de arquiteturas distintas, Llama 3.3 70B e Gemini 2.5 Flash, sob o mesmo protocolo.</li>
+    <li>Analisar qualitativamente as justificativas geradas e seu potencial de enriquecer os alertas.</li>
+    <li>Avaliar o desempenho operacional: tempo de processamento, taxa de erros e confiança declarada.</li>
+  </ol>
+</section>
+
+<section id="relacionados">
+  <h2>Trabalhos relacionados</h2>
+  <p>A literatura já combina WAFs com aprendizado de máquina. Betarte et al. mostraram que classificadores aprendidos podem superar o ModSecurity em alguns cenários, mas dependem de treino e não dão justificativa semântica. Tran et al. integraram o ModSecurity com modelos supervisionados (Árvore de Decisão e Random Forest) para reduzir falsos positivos do CRS, ainda com dependência de dados rotulados. Montes et al. usaram Transformers para representar requisições HTTP, o que indica o potencial de modelos de linguagem nessa tarefa.</p>
+  <p>Demetrio et al. (ModSec-Learn) trataram o CRS como atributos aprendíveis para melhorar a detecção. Appelt et al. estudaram reparo e teste automático de WAFs com foco em SQL Injection. Gui et al. (SqliGPT) usaram LLMs em scanners black-box de SQL Injection, com foco ofensivo.</p>
+  <p><strong>Diferença desta proposta:</strong> o ModSecurity+CRS permanece como primeira linha de defesa, e a LLM atua como camada seletiva de julgamento semântico, classificação binária e geração de justificativas. O objetivo não é trocar regras por um modelo opaco, e sim enriquecer eventos que o WAF já sinalizou.</p>
 </section>
 
 <section id="arquitetura">
   <h2>Arquitetura</h2>
-  <p>O WAF continua sendo a primeira linha de defesa. Só eventos suspeitos ou maliciosos chegam à LLM, o que reduz custo de inferência e latência.</p>
+  <p>Requisições HTTP chegam à aplicação protegida por ModSecurity+OWASP CRS. Eventos suspeitos ou maliciosos são convertidos para um formato estruturado e enviados à LLM-as-a-Judge, que devolve uma decisão e uma justificativa. Os resultados vão para o backend Laravel e aparecem no painel Vue.js, enquanto o banco guarda eventos, regras acionadas e métricas agregadas.</p>
   <div class="flow" role="img" aria-label="Fluxo: requisição HTTP, ModSecurity com CRS, LLM-as-a-Judge, backend e painel">
     <div class="node"><b>Requisição HTTP</b>Replay dos datasets</div><div class="arrow">→</div>
     <div class="node waf"><b>ModSecurity + CRS</b>Modo DetectionOnly, regras padrão</div><div class="arrow">alertas →</div>
     <div class="node judge"><b>LLM-as-a-Judge</b>Intrusion ou Normal, confiança e justificativa (JSON)</div><div class="arrow">→</div>
     <div class="node"><b>Backend e painel</b>Laravel, banco de dados, Vue.js</div>
   </div>
-  <p class="note">Entrada da LLM: método, URI, IP, regras CRS acionadas, mensagens do ModSecurity, tipo de ataque, código HTTP e pontuação de anomalia.</p>
+  <h3>Por que só os alertas do WAF vão para a LLM</h3>
+  <p><strong>Custo e latência:</strong> a maior parte do tráfego é benigna e não precisa de análise semântica, então a inferência fica restrita aos casos que importam. <strong>Segurança:</strong> o WAF segue como mecanismo determinístico de primeira linha, e a LLM não é o único componente de defesa. Ela serve para enriquecimento, triagem e explicação, apoiando a priorização de alertas e a investigação de falsos negativos.</p>
+  <h3>O julgador</h3>
+  <p>O módulo foi implementado com o framework Agno, ligado de forma independente a cada modelo. O prompt usa uma rubrica fechada baseada em evidências: payloads de injeção, padrões de XSS, caminhos sensíveis, codificações suspeitas e anomalias sinalizadas pelo CRS. Cada evento traz método, URI, IP, regras CRS acionadas, mensagens do ModSecurity, tipo de ataque, código HTTP e pontuação de anomalia. A resposta é sempre um JSON:</p>
+  <pre>{
+  "highest_severity": "Baixo | Médio | Alto",
+  "veredict": "Intrusion | Normal",
+  "confidence": "0-100",
+  "llm_analysis": "Justificativa técnica da decisão"
+}</pre>
+  <p class="note">O texto completo do prompt está no Apêndice A do artigo. O mesmo prompt foi usado em todos os experimentos.</p>
 </section>
 
 <section id="avaliacao">
   <h2>Desenho da avaliação</h2>
   <div class="grid">
-    <div class="card"><h3>Datasets</h3><p>CSIC 2010, HTTPParams 2015 e Biblio-US17, com 1.000 requisições benignas e 1.000 maliciosas cada.</p></div>
-    <div class="card"><h3>Modelos</h3><p>Llama 3.3 70B (Groq) e Gemini 2.5 Flash (Google API), com o mesmo prompt e parâmetros padrão da API.</p></div>
-    <div class="card"><h3>Métricas</h3><p>Recall e FNR, tempo por evento, taxa de falhas e confiança declarada.</p></div>
+    <div class="card"><h3>CSIC 2010</h3><p>Muito usado na literatura de detecção de intrusão web, com requisições rotuladas como benignas e maliciosas.</p></div>
+    <div class="card"><h3>HTTPParams 2015</h3><p>Concentra-se na exploração de parâmetros HTTP, com distribuição de amostras e ataques diferente do CSIC.</p></div>
+    <div class="card"><h3>Biblio-US17</h3><p>Mais recente, construído com sanitização rigorosa e baixo ruído de rótulo. Obtido por solicitação acadêmica à Universidad de Granada.</p></div>
   </div>
-  <p class="note">O WAF não gerou alertas sobre tráfego benigno, então a LLM viu só ataques. Por isso Precision, F1 e MCC não se aplicam.</p>
+  <p>Cada dataset tem 1.000 requisições benignas e 1.000 maliciosas. Usar três conjuntos reduz a dependência de um só e testa se o comportamento se mantém com características diferentes de requisição e de ataque.</p>
+  <p><strong>Modelos:</strong> Llama 3.3 70B (via Groq), escolhido pelo desempenho em compreensão textual e raciocínio, e Gemini 2.5 Flash (via Google API), uma arquitetura alternativa otimizada para baixa latência. Os dois recebem o mesmo prompt, os mesmos eventos e parâmetros de inferência padrão da API, de modo que a única variável é o modelo.</p>
+  <p><strong>Procedimento:</strong> para cada combinação de dataset e modelo, as requisições são reproduzidas (replay) contra a aplicação com ModSecurity em modo DetectionOnly e CRS padrão, sem ajuste de regras nem de limiares. Os alertas do audit log são extraídos, normalizados e enviados à LLM. Para cada evento se registram a decisão, a confiança, o tempo e eventuais erros.</p>
+  <p><strong>Métricas:</strong> o ModSecurity não gerou alertas sobre tráfego benigno, então a LLM só julgou ataques reais. Por isso Precision, Accuracy, F1 e MCC não se aplicam. O Recall é a métrica principal, porque mede se a LLM preserva ataques já sinalizados. Complementam o FNR, o tempo por evento, a taxa de falhas e a confiança declarada.</p>
 </section>
 
 <section id="resultados">
   <h2>Resultados preliminares</h2>
+  <p>Foram seis experimentos (3 datasets × 2 modelos). Em todos, o Recall ficou entre 87,00% e 98,85%.</p>
   <div class="tblwrap"><table>
     <thead><tr><th>Dataset</th><th>LLM</th><th>Recall</th><th>FNR</th><th>Tempo (s)</th><th>Conf. (%)</th><th>Falhas</th></tr></thead>
     <tbody>
@@ -133,30 +169,48 @@ footer{padding:2rem 1.2rem;text-align:center;color:var(--mute);font-size:.88rem}
     <tr><td rowspan="2">Biblio-US17</td><td>Llama 3.3 70B</td><td>98,85%<span class="bar"><i style="width:98.85%"></i></span></td><td>0,0%</td><td>5,15</td><td>84,65</td><td>1,15%</td></tr>
     <tr><td>Gemini 2.5 Flash</td><td>97,7%<span class="bar"><i style="width:97.7%"></i></span></td><td>1,15%</td><td>5,18</td><td>84,42</td><td>1,15%</td></tr>
     </tbody></table></div>
-  <h3 style="margin-top:1.5rem">O que os números mostram</h3>
-  <ul>
-    <li>Recall entre 87,00% e 98,85% em todos os cenários. O melhor modelo muda conforme o dataset.</li>
-    <li>A latência do Gemini (mais de 60 s) caiu para 5,18 s no Biblio-US17. A causa não foi determinada, então o tempo é uma medida contextual.</li>
-    <li>Justificativas de acertos trazem vetor de ataque, payload, regra do WAF e fundamentação em 100% dos 100 casos analisados, e impacto potencial em 92%.</li>
-  </ul>
+  <h3 style="margin-top:1.5rem">Efetividade e influência do modelo</h3>
+  <p>No CSIC 2010, o Gemini superou o Llama (96,0% contra 87,0%). No HTTPParams 2015 foi o contrário (Llama 95,55% contra Gemini 90,23%). No Biblio-US17 a diferença foi pequena (98,85% contra 97,70%). Isso sugere que a efetividade vem da interação entre modelo e dataset, e não de um modelo específico. A contribuição principal está na arquitetura de validação semântica.</p>
+  <h3>Desempenho operacional</h3>
+  <p>Llama ficou perto de 4 s por evento no CSIC e no HTTPParams. O Gemini passou de 1 minuto por evento nesses dois, mas caiu para 5,18 s no Biblio-US17. A causa não pôde ser determinada (disponibilidade da API, throttling ou volume de tokens são hipóteses), então os tempos são medidas contextuais. As falhas de inferência ficaram baixas, com mínimo de 1,15% no Biblio-US17.</p>
+  <p>O Gemini declarou confiança maior no CSIC (92,58% contra 76,13%) e no HTTPParams (95,71% contra 86,65%), mas isso não se traduziu em melhor desempenho. A confiança declarada, sozinha, não é indicador de qualidade da decisão.</p>
+</section>
+
+<section id="justificativas">
+  <h2>Qualidade das justificativas</h2>
+  <p>Além das métricas, foram analisadas 122 justificativas: uma amostra aleatória de 100 casos em que a LLM acertou o ataque e todos os 22 casos em que errou. Cada uma foi checada contra cinco critérios: identificação do vetor de ataque, interpretação do payload, interpretação do alerta do WAF, descrição do impacto potencial e fundamentação da classificação.</p>
+  <div class="tblwrap"><table>
+    <thead><tr><th>Critério</th><th>Ataque → Ataque (n = 100)</th><th>Ataque → Normal (n = 22)</th></tr></thead>
+    <tbody>
+    <tr><td>Vetor de ataque</td><td>100 (100%)</td><td>1 (4,5%)</td></tr>
+    <tr><td>Interpretação do payload</td><td>100 (100%)</td><td>22 (100%)</td></tr>
+    <tr><td>Interpretação do alerta do WAF</td><td>100 (100%)</td><td>22 (100%)</td></tr>
+    <tr><td>Impacto potencial</td><td>92 (92%)</td><td>0 (0%)</td></tr>
+    <tr><td>Fundamentação da classificação</td><td>100 (100%)</td><td>22 (100%)</td></tr>
+    </tbody></table></div>
+  <p>Nos acertos, as justificativas acrescentam contexto técnico ao alerta. Nos erros, a LLM ainda produz texto bem estruturado, mas perde justamente a caracterização da ameaça (vetor e impacto). A avaliação foi feita pelo próprio pesquisador, sem validação externa, e deve ser lida como caracterização exploratória.</p>
 </section>
 
 <section id="limites">
-  <h2>Limitações conhecidas</h2>
+  <h2>Limitações e análise dos erros</h2>
+  <p>Houve 22 discordâncias entre o WAF e a LLM: o ModSecurity classificou como intrusão, a LLM como tráfego normal, e o ground truth confirma ataque. Vinte ocorreram no CSIC 2010 com Llama, e todas em requisições GET. Os raciocínios mais comuns da LLM nesses casos foram:</p>
   <ul>
-    <li>Foram 22 discordâncias (todas em requisições GET, 20 delas no CSIC 2010 com Llama). A LLM deu peso ao código HTTP 404 e a URIs com codificação incomum.</li>
-    <li>Nas 22 discordâncias, só 1 justificativa identificou o vetor de ataque e nenhuma descreveu o impacto.</li>
-    <li>Não foi possível medir a capacidade de separar ataque de tráfego legítimo, porque não houve falsos positivos do WAF.</li>
-    <li>Um WAF, um prompt, três datasets acadêmicos. A avaliação qualitativa não teve validação externa.</li>
+    <li><strong>Ausência de evidências explícitas</strong> de exploração.</li>
+    <li><strong>Erros de codificação:</strong> sequências incomuns lidas como problema de formatação da URI.</li>
+    <li><strong>Recurso inexistente:</strong> o código HTTP 404 pesou mais que os indicadores de ataque presentes na requisição.</li>
+    <li><strong>Insuficiência de contexto</strong> para confirmar a intrusão.</li>
   </ul>
+  <p>Ataques pouco explícitos ou fortemente codificados ainda são um desafio. Isso reforça que a LLM deve complementar o WAF, não substituí-lo.</p>
+  <p><strong>Limites do protocolo:</strong> como o WAF não gerou falsos positivos, não foi possível medir a capacidade de separar ataque de tráfego legítimo, e todo veredito "Normal" foi necessariamente um falso negativo. Além disso, a avaliação usa um único WAF, um único prompt e três datasets acadêmicos.</p>
 </section>
 
 <section id="futuro">
   <h2>Próximos passos</h2>
   <ul>
-    <li>Novos datasets, outros WAFs e outros modelos, incluindo modelos locais.</li>
-    <li>Otimização de prompts e análise do tamanho do contexto fornecido à LLM.</li>
-    <li>Aplicação em ambientes reais com geração contínua de alertas.</li>
+    <li><strong>Mais cobertura experimental:</strong> novos datasets, outros WAFs e outros modelos, incluindo modelos executados localmente.</li>
+    <li><strong>Falsos positivos do WAF:</strong> configurações com tráfego benigno sinalizado, para medir se a LLM ajuda a descartá-los.</li>
+    <li><strong>Prompt e contexto:</strong> otimização de prompts e análise do impacto do tamanho do contexto enviado à LLM.</li>
+    <li><strong>Mundo real:</strong> aplicar a arquitetura em ambientes com geração contínua de alertas.</li>
   </ul>
 </section>
 
